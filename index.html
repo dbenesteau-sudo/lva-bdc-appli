@@ -1153,7 +1153,7 @@
 <script>
 // ── DATA ────────────────────────────────────────────────────────────────────
 const SITES_DATA = {
-  "Les Sables d'Olonne": ["Pierre-Emmanuel Cottu", "Nicolas Rigollage", "Vente Direction"],
+  "Les Sables d'Olonne": ["Pierre-Emmanuel Cottu", "Nicolas Rigollage", "Alizée Giraudeau", "Vente Direction"],
   "Challans": ["Stéphane Camboni","Ronan Legeard","Louis Guillouche","Florian Lemoine","Romain Deuil","Benjamin Rousseau","Vente Direction"],
   "La Roche sur Yon": ["David Fortineau","Pascal Bonnin","Nicolas Reigner","Pascal Chauveau","Bastien Durantin","Kalvin Le Hingrat","David Roland","Jolann Briand","Théo Carreau","Vente Direction"],
 };
@@ -1616,7 +1616,7 @@ function buildStatsNav() {
 
 function buildStats() {
   document.getElementById('stats-date-label').textContent =
-    MOIS[statsMois].substring(0,3) + ' ' + statsAnnee;
+    (statsMois === -1 ? 'Année' : MOIS[statsMois].substring(0,3)) + ' ' + statsAnnee;
   buildStatsNav();
   renderStats();
 }
@@ -1626,7 +1626,7 @@ function getFilteredOrders(siteFilter) {
     if (siteFilter !== 'Groupe' && o.site !== siteFilter) return false;
     if (!o.dateISO) return false;
     const d = new Date(o.dateISO);
-    return d.getMonth() === statsMois && d.getFullYear() === statsAnnee;
+    return (statsMois === -1 || d.getMonth() === statsMois) && d.getFullYear() === statsAnnee;
   });
 }
 
@@ -1673,7 +1673,7 @@ function renderStats() {
   html += `<div style="background:var(--navy2);border:2px solid var(--gold);border-radius:14px;padding:18px;text-align:center;margin-bottom:10px">
     <div style="font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px">Total commandes</div>
     <div style="font-size:52px;font-weight:900;color:var(--gold);line-height:1">${filtered.length}</div>
-    <div style="font-size:11px;color:var(--muted);margin-top:4px">${MOIS[statsMois]} ${statsAnnee}</div>
+    <div style="font-size:11px;color:var(--muted);margin-top:4px">${statsMois === -1 ? 'Année' : MOIS[statsMois]} ${statsAnnee}</div>
   </div>`;
 
   // ── LIGNE VN/VD
@@ -1861,11 +1861,13 @@ function renderStats() {
             ${vFin?`<span class="chip chip-fin">${vFin}💳</span>`:''}
             ${vEnt?`<span class="chip chip-ent">${vEnt}🔧</span>`:''}
             ${vVO?`<span class="chip" style="background:${vMarge<0?'#3a0d0d':'#0d3a25'};color:${vMarge<0?'var(--red)':'var(--green)'};border-color:${vMarge<0?'#6a1010':'#1a6040'}">${vMarge.toLocaleString('fr-FR')}€</span>`:''}
-          </div>` : `<div style="font-size:11px;color:var(--muted);margin-top:3px">Aucune vente ce mois</div>`}
+          </div>` : `<div style="font-size:11px;color:var(--muted);margin-top:3px">Aucune vente sur la période</div>`}
         </div>
       </div>`;
     });
   }
+
+  html += '<div style="margin:18px 0 6px"><button id="btn-export-all" style="width:100%;padding:14px;background:#C9A84C;border:none;border-radius:12px;color:#0B1F3A;font-size:14px;font-weight:800;font-family:Inter,sans-serif;cursor:pointer">📄 Exporter tous les vendeurs (PDF)</button></div>';
 
   content.innerHTML = html;
   attachFilterListeners();
@@ -1874,6 +1876,7 @@ function renderStats() {
 function filterHTML() {
   return `
     <select class="filter-select" id="filter-mois">
+      <option value="-1" ${statsMois===-1?'selected':''}>📅 Année complète</option>
       ${MOIS.map((m,i)=>`<option value="${i}" ${i===statsMois?'selected':''}>${m}</option>`).join('')}
     </select>
     <select class="filter-select" id="filter-annee" style="max-width:100px">
@@ -1893,14 +1896,14 @@ function ouvrirDetailVendeur(nom, retourScreen) {
     if (o.vendeur !== nom) return false;
     if (!o.dateISO) return false;
     const d = new Date(o.dateISO);
-    return d.getMonth() === statsMois && d.getFullYear() === statsAnnee;
+    return (statsMois === -1 || d.getMonth() === statsMois) && d.getFullYear() === statsAnnee;
   });
 
   let site = '';
   Object.entries(SITES_DATA).forEach(([s, vs]) => { if (vs.includes(nom)) site = s; });
 
   const initials = nom.split(' ').map(x=>x[0]).join('').substring(0,2).toUpperCase();
-  const periode = MOIS[statsMois] + ' ' + statsAnnee;
+  const periode = (statsMois === -1 ? 'Année' : MOIS[statsMois]) + ' ' + statsAnnee;
 
   document.getElementById('detail-vendeur-site').textContent = site;
   document.getElementById('detail-vendeur-periode').textContent = periode;
@@ -1929,11 +1932,11 @@ function ouvrirDetailVendeur(nom, retourScreen) {
     + '<div style="font-size:16px;font-weight:800">' + nom + '</div>'
     + '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + site + ' — ' + periode + '</div>'
     + '<div style="font-size:13px;font-weight:700;color:var(--gold);margin-top:4px">'
-    + vendeurOrders.length + ' vente' + (vendeurOrders.length>1?'s':'') + ' ce mois'
+    + vendeurOrders.length + ' vente' + (vendeurOrders.length>1?'s':'') + (statsMois === -1 ? ' sur l\'année' : ' ce mois')
     + '</div></div></div>';
 
   if (!vendeurOrders.length) {
-    html += '<div class="empty-state"><div class="big">📭</div>Aucune vente ce mois</div>';
+    html += '<div class="empty-state"><div class="big">📭</div>Aucune vente sur la période</div>';
     document.getElementById('detail-vendeur-content').innerHTML = html;
     goTo('s-vendeur-detail');
     return;
@@ -2105,7 +2108,7 @@ function fermerDetailVendeur() {
 
 function exportPDF() {
   const nom = detailVendeurNom;
-  const periode = MOIS[statsMois] + ' ' + statsAnnee;
+  const periode = (statsMois === -1 ? 'Année' : MOIS[statsMois]) + ' ' + statsAnnee;
   let site = '';
   Object.entries(SITES_DATA).forEach(([s, vs]) => { if (vs.includes(nom)) site = s; });
 
@@ -2113,7 +2116,7 @@ function exportPDF() {
     if (o.vendeur !== nom) return false;
     if (!o.dateISO) return false;
     const d = new Date(o.dateISO);
-    return d.getMonth() === statsMois && d.getFullYear() === statsAnnee;
+    return (statsMois === -1 || d.getMonth() === statsMois) && d.getFullYear() === statsAnnee;
   });
 
   const totVN  = vendeurOrders.filter(o=>o.type==='VN').length;
@@ -2315,12 +2318,125 @@ function exportPDF() {
   }
 }
 
+// ── EXPORT PDF : TOUS LES VENDEURS (mois ou année) ───────────────────────────
+function pdfStatsLigne(list) {
+  const t = o => o.type;
+  const vn  = list.filter(o => t(o)==='VN').length;
+  const vd  = list.filter(o => t(o)==='VD').length;
+  const vo  = list.filter(o => t(o)==='VO').length;
+  const vom = list.filter(o => t(o)==='VOM').length;
+  const neufs = list.filter(o => t(o)==='VN' || t(o)==='VD');
+  const margeOrders = list.filter(o => (t(o)==='VO' || t(o)==='VOM') && o.marge!==undefined && o.marge!==null && o.marge!=='');
+  return {
+    total: list.length, vn, vd, vo, vom,
+    nNeufs: neufs.length,
+    finNeufs: neufs.filter(o => o.financement).length,
+    entNeufs: neufs.filter(o => o.entretien).length,
+    finVO: list.filter(o => t(o)==='VO' && o.financement).length,
+    marge: margeOrders.reduce((s,o) => s + parseFloat(o.marge||0), 0),
+    hasVO: (vo + vom) > 0
+  };
+}
+
+function pdfRatio(n, d) {
+  if (!d) return '<span class="mut">—</span>';
+  const p = Math.round(n / d * 100);
+  return '<span class="' + (p >= 50 ? 'pos' : 'neg') + '">' + p + '%</span> <span class="sm">(' + n + '/' + d + ')</span>';
+}
+
+function pdfLigne(label, s, cls) {
+  const marge = s.hasVO
+    ? '<span class="' + (s.marge < 0 ? 'neg' : 'pos') + '">' + s.marge.toLocaleString('fr-FR') + ' €</span>'
+    : '<span class="mut">—</span>';
+  return '<tr class="' + cls + '">'
+    + '<td class="nom">' + label + '</td>'
+    + '<td class="c b">' + s.total + '</td>'
+    + '<td class="c">' + s.vn + '</td>'
+    + '<td class="c">' + s.vd + '</td>'
+    + '<td class="c">' + s.vo + '</td>'
+    + '<td class="c">' + s.vom + '</td>'
+    + '<td class="c">' + pdfRatio(s.finNeufs, s.nNeufs) + '</td>'
+    + '<td class="c">' + pdfRatio(s.entNeufs, s.nNeufs) + '</td>'
+    + '<td class="c">' + pdfRatio(s.finVO, s.vo) + '</td>'
+    + '<td class="r">' + marge + '</td>'
+    + '</tr>';
+}
+
+function exportToutsVendeursPDF() {
+  const periodeTxt = statsMois === -1 ? 'Année ' + statsAnnee : MOIS[statsMois] + ' ' + statsAnnee;
+  const toutes = getFilteredOrders('Groupe');
+  const enTete = '<thead><tr><th>Vendeur</th><th>Total</th><th>VN</th><th>VD</th><th>VO</th><th>VOM</th>'
+    + '<th>Fin. VN+VD</th><th>Entr. VN+VD</th><th>Fin. VO part.</th><th>Marge VO</th></tr></thead>';
+
+  let corps = '';
+  Object.entries(SITES_DATA).forEach(([site, vendeurs]) => {
+    const siteOrders = toutes.filter(o => o.site === site);
+    let rows = '';
+    vendeurs.forEach(v => {
+      const list = siteOrders.filter(o => o.vendeur === v);
+      if (VENDEURS_INACTIFS.includes(v) && !list.length) return;
+      rows += pdfLigne(v, pdfStatsLigne(list), list.length ? '' : 'vide');
+    });
+    rows += pdfLigne('TOTAL ' + site.toUpperCase(), pdfStatsLigne(siteOrders), 'tot');
+    corps += '<h2>📍 ' + site + '</h2><table>' + enTete + '<tbody>' + rows + '</tbody></table>';
+  });
+  corps += '<h2>🏢 Groupe</h2><table>' + enTete + '<tbody>'
+    + pdfLigne('TOTAL GROUPE', pdfStatsLigne(toutes), 'tot') + '</tbody></table>';
+
+  const page = '<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"/>'
+    + '<meta name="viewport" content="width=device-width,initial-scale=1"/>'
+    + '<title>LVA — Statistiques vendeurs — ' + periodeTxt + '</title><style>'
+    + '@page{size:A4 landscape;margin:10mm}'
+    + '*{box-sizing:border-box;margin:0;padding:0}'
+    + 'body{font-family:Arial,sans-serif;color:#111;background:#fff;padding:22px;max-width:1100px;margin:0 auto}'
+    + '.hd{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #C9A84C;padding-bottom:12px;margin-bottom:6px}'
+    + '.logo{font-size:26px;font-weight:900;color:#0B1F3A;letter-spacing:4px}'
+    + '.sub{font-size:10px;color:#888;letter-spacing:2px;text-transform:uppercase}'
+    + '.tt{text-align:right;font-size:14px;font-weight:700;color:#0B1F3A}.pp{font-size:12px;color:#888;margin-top:2px}'
+    + 'h2{font-size:14px;color:#0B1F3A;margin:20px 0 8px}'
+    + 'table{width:100%;border-collapse:collapse;font-size:12px;page-break-inside:avoid}'
+    + 'th{background:#0B1F3A;color:#C9A84C;padding:8px 6px;font-size:10px;text-transform:uppercase;text-align:center}'
+    + 'th:first-child{text-align:left}'
+    + 'td{padding:7px 6px;border-bottom:1px solid #eee}'
+    + 'td.nom{font-weight:700}td.c{text-align:center}td.r{text-align:right;font-weight:700}td.b{font-weight:800}'
+    + 'tr:nth-child(even) td{background:#f9f9f9}'
+    + 'tr.vide td{color:#aaa}'
+    + 'tr.tot td{background:#0B1F3A!important;color:#C9A84C;font-weight:800}'
+    + 'tr.tot .pos,tr.tot .neg{color:inherit}'
+    + '.pos{color:#12915f;font-weight:700}.neg{color:#d03030;font-weight:700}.sm{font-size:10px;color:#888}.mut{color:#bbb}'
+    + 'tr.tot .sm{color:#c9a84c99}'
+    + '.bt{text-align:center;margin:22px 0}.bt button{padding:12px 30px;background:#C9A84C;border:none;border-radius:8px;font-size:15px;font-weight:800;cursor:pointer;color:#0B1F3A}'
+    + '.ft{margin-top:22px;border-top:1px solid #eee;padding-top:8px;font-size:10px;color:#aaa;text-align:center}'
+    + '@media print{.bt{display:none}}'
+    + '</style></head><body>'
+    + '<div class="hd"><div><div class="logo">LVA</div><div class="sub">Littoral Vendée Automobiles</div></div>'
+    + '<div><div class="tt">Statistiques par vendeur</div><div class="pp">' + periodeTxt + '</div></div></div>'
+    + corps
+    + '<div class="bt"><button onclick="window.print()">🖨️ Imprimer / Enregistrer en PDF</button></div>'
+    + '<div class="ft">Document généré le ' + new Date().toLocaleDateString('fr-FR') + ' — LVA BDC App</div>'
+    + '</body></html>';
+
+  const win = window.open('', '_blank');
+  if (win) {
+    win.document.open();
+    win.document.write(page);
+    win.document.close();
+  } else {
+    const a = document.createElement('a');
+    a.href = 'data:text/html;charset=utf-8,' + encodeURIComponent(page);
+    a.download = 'LVA_stats_vendeurs_' + periodeTxt.replace(/ /g, '_') + '.html';
+    a.click();
+  }
+}
+
 function attachFilterListeners() {
   setTimeout(() => {
     const fm = document.getElementById('filter-mois');
     const fa = document.getElementById('filter-annee');
     if (fm) fm.onchange = e => { statsMois = Number(e.target.value); renderStats(); };
     if (fa) fa.onchange = e => { statsAnnee = Number(e.target.value); renderStats(); };
+    const bx = document.getElementById('btn-export-all');
+    if (bx) bx.onclick = exportToutsVendeursPDF;
   }, 50);
 }
 
